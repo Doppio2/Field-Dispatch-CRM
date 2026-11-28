@@ -1,0 +1,30 @@
+# Local SDKs and out-of-source builds
+/.tools/
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+
+# Local CMake configuration and in-source build output
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/cmake_install.cmake
+/CTestTestfile.cmake
+/Testing/
+/compile_commands.json
+
+# Compiler output and local database files
+*.exe
+*.dll
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.sqlite3
+*.sqlite3-*
+
+# Local agent instructions
+/AGENTS.md
+/agent_skills/
