@@ -7,13 +7,14 @@
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QStandardPaths>
-
-#if defined(FIELD_DISPATCH_STATIC_WINDOWS)
 #include <QtPlugin>
 
+#if defined(Q_OS_WIN)
 Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)
-Q_IMPORT_PLUGIN(QSQLiteDriverPlugin)
+#else
+Q_IMPORT_PLUGIN(QXcbIntegrationPlugin)
 #endif
+Q_IMPORT_PLUGIN(QSQLiteDriverPlugin)
 
 int
 main(int argc, char **argv)

@@ -11,14 +11,11 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
+#include <QtPlugin>
 
 #include <cstdlib>
 
-#if defined(FIELD_DISPATCH_STATIC_WINDOWS)
-#include <QtPlugin>
-
 Q_IMPORT_PLUGIN(QSQLiteDriverPlugin)
-#endif
 
 namespace
 {

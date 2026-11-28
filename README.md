@@ -1,59 +1,85 @@
-# Сервис CRM
+# FieldDispatch CRM
 
-Офлайн-CRM для выездного сервиса на C++20 и Qt 6 Widgets. Главная показывает статистику заявок по дням и статусам. В карточке клиента можно хранить телефон, email и заметки и просматривать историю его заявок. В разделе заявок можно планировать выезды и рассчитывать маршрут одного мастера. SQLite хранит данные между запусками.
+An offline desktop CRM for field service, built with C++20, Qt 6 Widgets, and SQLite. It manages client records, notes, and service requests, shows activity on a dashboard, and optimizes visit routes.
 
-## Запуск готовой версии
+## Architecture
 
-Открой `out/FieldDispatch.exe` двойным щелчком в Проводнике. Это сборка для Windows x64 со встроенными Qt, плагином Windows, SQLite и библиотеками GCC. Для запуска достаточно самого файла и штатных библиотек Windows.
+![UML component diagram of the FieldDispatch executable and its local SQLite database](docs/architecture.svg)
 
-## Статическая сборка на Windows
+The main window coordinates the dashboard, client records, and job editor. The storage module handles migrations, SQL queries, and transactional CSV imports. A standalone C++ routing library calculates visit order in a worker thread managed by Qt Concurrent. [PlantUML source](docs/architecture.puml)
 
-Проверено со статическим Qt 6.12.0 из MSYS2 и компилятором UCRT64. В командах `$qtSdk` указывает на распакованный локальный SDK. Для SDK, установленного через MSYS2, подставь `C:/msys64/ucrt64/qt6-static`. [Статический пакет Qt для MSYS2 UCRT64](https://packages.msys2.org/package/mingw-w64-ucrt-x86_64-qt6-static)
+## Static build
 
-```powershell
-$compilerRoot = 'C:/msys64/ucrt64'
-$qtSdk = (Resolve-Path '.tools/qt-msys-ucrt64-6.12.0-2/ucrt64/qt6-static').Path
-$make = 'C:/msys64/mingw64/bin/mingw32-make.exe'
-$env:Path = "$compilerRoot/bin;$env:Path"
+Use a release build of the static Qt 6 SDK with the same compiler and target architecture as FieldDispatch. Point `CMAKE_PREFIX_PATH` to the SDK's install prefix. To build the SDK, download and unpack the `qtbase-everywhere-src` archive for your Qt version. The examples below use Qt 6.8.3 and CMake 3.25 or later. [Qt Base source archive](https://download.qt.io/archive/qt/6.8/6.8.3/submodules/)
 
-cmake -S . -B build/standalone -G 'MinGW Makefiles' "-DQt6_DIR=$qtSdk/lib/cmake/Qt6" "-DCMAKE_PREFIX_PATH=$qtSdk;$compilerRoot" "-DCMAKE_MAKE_PROGRAM=$make" "-DCMAKE_CXX_COMPILER=$compilerRoot/bin/g++.exe" -DCMAKE_BUILD_TYPE=Release -DFIELD_DISPATCH_STATIC_WINDOWS=ON
-cmake --build build/standalone --parallel
-ctest --test-dir build/standalone --output-on-failure
-New-Item -ItemType Directory -Force out | Out-Null
-Copy-Item build/standalone/field_dispatch.exe out/FieldDispatch.exe
-```
+### Windows with MSVC
 
-Результат сборки находится в `build/standalone/field_dispatch.exe`.
+Use Visual Studio 2022 with the Desktop development with C++ workload and a Windows SDK. Start PowerShell from the **x64 Native Tools Command Prompt for VS 2022** with CMake, Ninja, and Python 3 on `PATH`. Use short paths for the Qt sources and installation. [Qt for Windows build requirements](https://doc.qt.io/qt-6.8/windows-building.html)
 
-## Динамическая сборка для разработки
-
-Команды ниже проверены с Qt 6.11.0 и GCC из MSYS2 UCRT64. Запускай их в PowerShell из корня проекта. Если MSYS2 установлен в другом месте, подставь фактические пути к Qt и `mingw32-make.exe`.
+From the repository root, build and install Qt Base with the static MSVC runtime and bundled SQLite.
 
 ```powershell
-$qtRoot = 'C:\msys64\ucrt64'
-$make = 'C:/msys64/mingw64/bin/mingw32-make.exe'
-$env:Path = "$qtRoot\bin;$env:Path"
+$qtSource = 'C:/src/qtbase-everywhere-src-6.8.3'
+$qtPrefix = 'C:/Qt/6.8.3-static-msvc'
 
-cmake -S . -B build/release -G 'MinGW Makefiles' "-DCMAKE_PREFIX_PATH=$qtRoot" "-DCMAKE_MAKE_PROGRAM=$make" "-DCMAKE_CXX_COMPILER=$qtRoot/bin/g++.exe" -DCMAKE_BUILD_TYPE=Release
-cmake --build build/release --parallel
-ctest --test-dir build/release --output-on-failure
-.\build\release\field_dispatch.exe
+New-Item -ItemType Directory -Force build/qtbase-msvc | Out-Null
+Push-Location build/qtbase-msvc
+& "$qtSource/configure.bat" -prefix $qtPrefix -release -static -static-runtime `
+    -opensource -nomake examples -nomake tests -sql-sqlite -sqlite qt
+cmake --build . --parallel
+cmake --install .
+Pop-Location
 ```
 
-CTest проверяет маршрутизацию, миграцию старой схемы SQLite, сохранение заметки после повторного открытия базы и откат частично выполненного импорта CSV. Для сборки только алгоритма и его тестов можно задать `-DFIELD_DISPATCH_BUILD_APP=OFF` в отдельном каталоге сборки.
+Build and test FieldDispatch from the repository root.
 
-## Демонстрация
+```powershell
+cmake --preset windows-msvc "-DCMAKE_PREFIX_PATH=$qtPrefix"
+cmake --build --preset windows-msvc
+ctest --preset windows-msvc
+```
 
-1. На вкладке **Обзор** нажми **Демоданные** в пустой базе. На графиках появятся 27 заявок за неделю, а в CRM — 15 клиентов.
-2. Открой раздел **Клиенты** и выбери Алёну Козлову. На вкладке **Заметки** есть пример записи, а на вкладке **Заявки** в её карточке видны дата, адрес и статус каждого выезда. Выбери строку и нажми **Открыть заявку** или дважды щёлкни по строке.
-3. Перейди в **Заявки**, выбери 27.11.2026 и нажми **Рассчитать маршрут**. Пунктир показывает исходный порядок заявок, сплошная линия — порядок после расчёта. Можно выделить несколько строк для расчёта по выбранным заявкам.
+The executable is `build/windows-msvc/Release/field_dispatch.exe`.
 
-Для 12 выездов на 27.11.2026 длина сокращается с **184,65 до 64,07 км**. Расстояния считаются по прямой с возвращением на базу в точке `(0, 0)`.
+### Linux with Clang
 
-Модуль маршрутизации использует ближайшего соседа и улучшает результат методом 2-opt. Расчёт работает в фоновом потоке. Если результат не короче исходного, сохраняется первоначальный порядок.
+Install Clang, the system C/C++ development toolchain, CMake, Ninja, Python 3, and the development libraries for the XCB platform plugin. FieldDispatch uses an X11 or XWayland session. Linux system libraries such as the C runtime and X11/XCB are supplied by the distribution. [Qt for X11 build requirements](https://doc.qt.io/qt-6.8/linux-requirements.html)
 
-При первом запуске новой версии существующие заявки автоматически связываются с карточками клиентов. Путь к базе остаётся тем же.
+From the repository root, build and install Qt Base with Clang and bundled SQLite.
 
-## Импорт CSV
+```bash
+qt_source=/path/to/qtbase-everywhere-src-6.8.3
+qt_prefix="$HOME/.local/qt/6.8.3-static-clang"
 
-Шаблон есть в [data/demo.csv](data/demo.csv). Файл должен быть в UTF-8 с заголовком `client,address,date,status,x,y`. Дата записывается в формате `YYYY-MM-DD`, статус — `pending`, `in_progress` или `done`. Координаты указываются в километрах относительно базы с точкой в качестве десятичного разделителя. Если в файле есть ошибка, вся операция импорта отменяется.
+mkdir -p build/qtbase-clang
+(
+    cd build/qtbase-clang
+    CC=clang CXX=clang++ "$qt_source/configure" -platform linux-clang \
+        -prefix "$qt_prefix" -release -static -opensource \
+        -nomake examples -nomake tests -xcb -sql-sqlite -sqlite qt
+    cmake --build . --parallel
+    cmake --install .
+)
+```
+
+Build and test FieldDispatch from the repository root.
+
+```bash
+cmake --preset linux-clang "-DCMAKE_PREFIX_PATH=$qt_prefix"
+cmake --build --preset linux-clang
+ctest --preset linux-clang
+```
+
+The executable is `build/linux-clang/field_dispatch`.
+
+## Demo
+
+1. In an empty database, select **Демоданные** to load 27 service requests and 15 clients.
+2. Open **Клиенты**, pick a client, and switch between notes under **Заметки** and job history under **Заявки**. Double-click a job to open it.
+3. Open the main **Заявки** view, choose November 27, 2026, and select **Рассчитать маршрут**. The solid line shows the optimized route and the dashed line shows the original order.
+
+The demo reduces the straight-line distance for 12 visits from 184.65 km to 64.07 km, including the return to base. The routing library builds a nearest-neighbor route and refines it with 2-opt.
+
+## CSV import
+
+Use UTF-8 with the header `client,address,date,status,x,y`. Dates use `YYYY-MM-DD` and statuses are `pending`, `in_progress`, or `done`. Coordinates are kilometers from the base and use a dot as the decimal separator. An import error rolls back the entire batch. [Example CSV](data/demo.csv)

@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+top to bottom direction
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam backgroundColor #F8FAFC
+skinparam defaultFontName Arial
+skinparam defaultFontColor #172B3A
+skinparam ArrowColor #476477
+skinparam PackageBorderColor #476477
+skinparam PackageBackgroundColor #F8FAFC
+skinparam ComponentBorderColor #388574
+skinparam ComponentBackgroundColor #EAF8F4
+skinparam DatabaseBorderColor #476477
+skinparam DatabaseBackgroundColor #EDF2F8
+
+package "FieldDispatch desktop executable" {
+    component "Main window and jobs\nmain.cpp, window.cpp" as Shell
+    component "Dashboard\ndashboard.cpp" as Dashboard
+    component "Client records and notes\nclients_page.cpp" as Clients
+    component "Route map\nmap.cpp" as Map
+    component "Routing core\nroute.cpp" as Route
+    component "Storage and CSV import\nstorage.cpp" as Storage
+    component "Qt SQL\nQSQLITE driver" as Driver
+}
+
+database "Local SQLite database\ndispatch.sqlite3" as Database
+
+Shell ..> Dashboard : updates metrics
+Shell ..> Clients : provides job history
+Shell ..> Map : displays routes
+Shell ..> Route : runs via Qt Concurrent
+Shell ..> Storage : loads and saves jobs
+Clients ..> Storage : reads and saves records
+Storage ..> Driver : executes SQL
+Driver ..> Database : reads and writes
+@enduml
