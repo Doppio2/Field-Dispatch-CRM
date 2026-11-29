@@ -6,7 +6,9 @@ An offline desktop CRM for field service, built with C++20, Qt 6 Widgets, and SQ
 
 ![UML component diagram of the FieldDispatch executable and its local SQLite database](docs/architecture.svg)
 
-The main window coordinates the dashboard, client records, and job editor. The storage module handles migrations, SQL queries, and transactional CSV imports. A standalone C++ routing library calculates visit order in a worker thread managed by Qt Concurrent. [PlantUML source](docs/architecture.puml)
+FieldDispatch runs as a single desktop process. The main window coordinates the dashboard, client records, and jobs. After a job is saved, it reloads the data so the dashboard and the client's history reflect the same records.
+
+The storage module handles SQLite migrations, SQL queries, and transactional CSV imports. Jobs and notes link to clients by ID. The routing library takes visit coordinates and returns the visit order and route lengths. Qt Concurrent runs the calculation in a worker thread and the interface displays the result. [PlantUML source](docs/architecture.puml)
 
 ## Static build
 
@@ -14,7 +16,7 @@ Use a release build of the static Qt 6 SDK with the same compiler and target arc
 
 ### Windows with MSVC
 
-Use Visual Studio 2022 with the Desktop development with C++ workload and a Windows SDK. Start PowerShell from the **x64 Native Tools Command Prompt for VS 2022** with CMake, Ninja, and Python 3 on `PATH`. Use short paths for the Qt sources and installation. [Qt for Windows build requirements](https://doc.qt.io/qt-6.8/windows-building.html)
+Use an up-to-date Visual Studio 2022 installation with the Desktop development with C++ workload and a Windows SDK. Start PowerShell from the **x64 Native Tools Command Prompt for VS 2022** with CMake, Ninja, and Python 3 on `PATH`. Use short paths for the Qt sources and installation. [Qt for Windows build requirements](https://doc.qt.io/qt-6.8/windows-building.html)
 
 From the repository root, build and install Qt Base with the static MSVC runtime and bundled SQLite.
 
@@ -25,7 +27,7 @@ $qtPrefix = 'C:/Qt/6.8.3-static-msvc'
 New-Item -ItemType Directory -Force build/qtbase-msvc | Out-Null
 Push-Location build/qtbase-msvc
 & "$qtSource/configure.bat" -prefix $qtPrefix -release -static -static-runtime `
-    -opensource -nomake examples -nomake tests -sql-sqlite -sqlite qt
+    -opensource -c++std c++20 -nomake examples -nomake tests -sql-sqlite -sqlite qt
 cmake --build . --parallel
 cmake --install .
 Pop-Location
