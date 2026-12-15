@@ -1,37 +1,86 @@
 @startuml
 !pragma layout smetana
 top to bottom direction
+allowmixing
+
 skinparam componentStyle uml2
 skinparam shadowing false
-skinparam backgroundColor #F8FAFC
+skinparam backgroundColor #FFFFFF
 skinparam defaultFontName Arial
-skinparam defaultFontColor #172B3A
-skinparam ArrowColor #476477
-skinparam PackageBorderColor #476477
-skinparam PackageBackgroundColor #F8FAFC
-skinparam ComponentBorderColor #388574
-skinparam ComponentBackgroundColor #EAF8F4
-skinparam DatabaseBorderColor #476477
-skinparam DatabaseBackgroundColor #EDF2F8
+skinparam defaultFontSize 16
+skinparam defaultFontColor #172B45
+skinparam ArrowColor #536B87
+skinparam ArrowFontSize 14
+skinparam ArrowFontColor #304660
+skinparam nodesep 18
+skinparam ranksep 25
 
-package "FieldDispatch desktop executable" {
-    component "Main window and jobs\nmain.cpp, window.cpp" as Shell
-    component "Dashboard\ndashboard.cpp" as Dashboard
-    component "Client records and notes\nclients_page.cpp" as Clients
-    component "Route map\nmap.cpp" as Map
-    component "Routing core\nroute.cpp" as Route
-    component "Storage and CSV import\nstorage.cpp" as Storage
-    component "Qt SQL\nQSQLITE driver" as Driver
+skinparam package {
+    BorderColor #91A4BA
+    BackgroundColor #F4F7FB
+    FontStyle bold
+}
+skinparam component {
+    BorderColor #7190BA
+    BackgroundColor #EAF2FE
+}
+skinparam database {
+    BorderColor #548A7D
+    BackgroundColor #E8F7F1
+}
+skinparam class {
+    BorderColor #548A7D
+    BackgroundColor #F4FBF8
+}
+hide empty members
+hide circle
+
+package "FieldDispatch CRM · один процесс" {
+    package "Поток интерфейса · Qt Widgets" {
+        component "**Запуск приложения**\nmain.cpp · QApplication\nОткрытие БД и миграция схемы" as Startup
+        component "**Главное окно**\nwindow.cpp · Window_State\nЗаявки и клиенты в памяти" as Window
+
+        component "**Сводка**\ndashboard.cpp\nМетрики и графики" as Dashboard
+        component "**Карточка клиента**\nclients_page.cpp\nКонтакты, заметки, история" as Clients
+        component "**Заявки и карта**\nwindow.cpp · map.cpp\nФильтры и схема выездов" as Jobs
+
+        component "**Хранилище**\nstorage.cpp · Qt SQL / QSQLITE\nЗапросы и транзакции\nПроверка и импорт CSV" as Storage #E8F7F1
+
+        Startup --> Window : run_window(db)
+        Window --> Dashboard : статистика
+        Window --> Clients : карточки
+        Window --> Jobs : заявки
+        Window ..> Storage : обмен с БД
+        Clients --> Storage : контакты и заметки
+        Dashboard -[hidden]right- Clients
+        Clients -[hidden]right- Jobs
+    }
+
+    component "**Расчёт маршрута**\nРабочий поток · Qt Concurrent\nroute.cpp · C++20 и STL\nБлижайший сосед → 2-opt\nДлина с возвратом на базу" as Route #F2ECFC
+    Jobs <-[#6D4C9A]-> Route : копия визитов →\n← Route_Result
 }
 
-database "Local SQLite database\ndispatch.sqlite3" as Database
+database "Локальная SQLite · dispatch.sqlite3" as Database {
+    class "clients" as ClientTable {
+        id · PK
+        name · UNIQUE
+        phone, email
+    }
+    class "jobs" as JobTable {
+        id · PK
+        client_id · FK
+        visit_date, status
+        client, address, x, y
+    }
+    class "client_notes" as NoteTable {
+        id · PK
+        client_id · FK
+        body, created_at
+    }
+    ClientTable "0..1" -- "0..*" JobTable
+    ClientTable "1" -- "0..*" NoteTable
+    JobTable -[hidden]right- NoteTable
+}
 
-Shell ..> Dashboard : updates metrics
-Shell ..> Clients : provides job history
-Shell ..> Map : displays routes
-Shell ..> Route : runs via Qt Concurrent
-Shell ..> Storage : loads and saves jobs
-Clients ..> Storage : reads and saves records
-Storage ..> Driver : executes SQL
-Driver ..> Database : reads and writes
+Storage -[#33786B]-> Database : чтение и запись
 @enduml
